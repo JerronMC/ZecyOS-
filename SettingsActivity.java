@@ -3,38 +3,58 @@ import android.app.Activity;
 import android.content.*;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.view.*;
 import android.widget.*;
 
 public class SettingsActivity extends Activity {
-  SharedPreferences p; LinearLayout list;
-  protected void onCreate(Bundle b) {
-    super.onCreate(b);
-    p = getSharedPreferences("z", 0);
-    list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL); list.setPadding(40, 60, 40, 40);
-    list.setFitsSystemWindows(true);
-    ScrollView s = new ScrollView(this); s.addView(list); setContentView(s);
-    draw();
+  SharedPreferences p;
+  static LinearLayout page(Activity a, String title) {
+    LinearLayout l = new LinearLayout(a); l.setOrientation(LinearLayout.VERTICAL);
+    int d = Ui.dp(a, 16); l.setPadding(d, d * 2, d, d * 2);
+    TextView t = Ui.text(a, title, 32); t.setGravity(Gravity.LEFT); l.addView(t);
+    ScrollView s = new ScrollView(a); s.setBackgroundColor(0xFF0B0D17); s.setFitsSystemWindows(true); s.addView(l);
+    a.setContentView(s); return l;
   }
+  static LinearLayout card(LinearLayout page, String name) {
+    Context c = page.getContext();
+    TextView t = Ui.text(c, name, 13); t.setTextColor(0xFF8FA8FF); t.setGravity(Gravity.LEFT); t.setPadding(Ui.dp(c, 8), Ui.dp(c, 20), 0, Ui.dp(c, 8)); page.addView(t);
+    LinearLayout l = new LinearLayout(c); l.setOrientation(LinearLayout.VERTICAL); l.setBackground(Ui.round(0xFF191C2B, Ui.dp(c, 24)));
+    l.setPadding(Ui.dp(c, 16), Ui.dp(c, 4), Ui.dp(c, 16), Ui.dp(c, 4)); page.addView(l, -1, -2); return l;
+  }
+  static LinearLayout row(LinearLayout card, String name, View.OnClickListener click) {
+    Context c = card.getContext();
+    LinearLayout r = new LinearLayout(c); r.setGravity(Gravity.CENTER_VERTICAL); r.setMinimumHeight(Ui.dp(c, 58));
+    TextView t = Ui.text(c, name, 16); t.setGravity(Gravity.LEFT); r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+    r.setOnClickListener(click); card.addView(r, -1, -2); return r;
+  }
+  protected void onCreate(Bundle b) { super.onCreate(b); p = getSharedPreferences("z", 0); draw(); }
   void draw() {
-    list.removeAllViews();
-    TextView t = new TextView(this); t.setText("Zecy Settings"); t.setTextSize(30); list.addView(t);
-    toggle("Widgets", "widgets"); toggle("App names", "labels"); toggle("Blur (Android 12+)", "blur");
-    row("Grid columns: " + p.getInt("cols", 4), new Runnable() { public void run() { p.edit().putInt("cols", p.getInt("cols", 4) == 4 ? 5 : 4).apply(); } });
-    final int speed = p.getInt("speed", 380);
-    row("Animation: " + (speed == 380 ? "Normal" : speed > 380 ? "Slow" : "Fast"), new Runnable() { public void run() {
-      p.edit().putInt("speed", speed == 380 ? 600 : speed == 600 ? 250 : 380).apply(); } });
-    row("Reset app order", new Runnable() { public void run() { p.edit().remove("order").apply(); } });
-    row("Show welcome guide again", new Runnable() { public void run() { p.edit().remove("seen").apply(); finish(); } });
-    row("Default launcher", new Runnable() { public void run() { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); } });
-    TextView v = new TextView(this); v.setText("\nZecyOS 1.0 beta"); list.addView(v);
+    LinearLayout l = page(this, "Zecy Settings");
+    LinearLayout c = card(l, "Look and feel");
+    link(c, "Style OS (open and close)", new Runnable() { public void run() { startActivity(new Intent(SettingsActivity.this, StyleActivity.class)); } });
+    toggle(c, "Blur (Android 12+)", "blur", true); toggle(c, "App names", "labels", true);
+    choice(c, "Grid columns", "cols", 4, new int[]{4, 5}, new String[]{"4", "5"});
+    c = card(l, "Dock");
+    choice(c, "Dock apps", "dock", 4, new int[]{3, 4, 5}, new String[]{"3", "4", "5"});
+    choice(c, "Dock style", "dockStyle", 0, new int[]{0, 1, 2}, new String[]{"Glass", "Dark", "Clear"});
+    c = card(l, "Widgets (up to 4)");
+    for (int i = 0; i < MainActivity.WIDGETS.length; i++) toggle(c, MainActivity.WIDGETS[i], "w" + i, i < 2);
+    c = card(l, "General");
+    link(c, "Default launcher", new Runnable() { public void run() { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); } });
+    link(c, "Show welcome guide", new Runnable() { public void run() { p.edit().remove("seen").apply(); finish(); } });
+    link(c, "Reset app order", new Runnable() { public void run() { p.edit().remove("order").apply(); } });
   }
-  void toggle(String name, final String key) {
-    row(name + ": " + (p.getBoolean(key, true) ? "On" : "Off"), new Runnable() { public void run() {
-      p.edit().putBoolean(key, !p.getBoolean(key, true)).apply(); } });
+  void link(LinearLayout c, String name, final Runnable r) {
+    row(c, name, new View.OnClickListener() { public void onClick(View v) { r.run(); } }).addView(Ui.text(this, "›", 24));
   }
-  void row(String s, final Runnable r) {
-    Button b = new Button(this); b.setText(s); b.setAllCaps(false);
-    b.setOnClickListener(new android.view.View.OnClickListener() { public void onClick(android.view.View v) { r.run(); if (!isFinishing()) draw(); } });
-    list.addView(b);
+  void toggle(LinearLayout c, String name, final String key, boolean def) {
+    final Switch s = new Switch(this); s.setChecked(p.getBoolean(key, def));
+    s.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() { public void onCheckedChanged(CompoundButton v, boolean on) { p.edit().putBoolean(key, on).apply(); } });
+    row(c, name, new View.OnClickListener() { public void onClick(View v) { s.toggle(); } }).addView(s);
+  }
+  void choice(LinearLayout c, String name, final String key, int def, final int[] values, String[] names) {
+    int at = 0; for (int i = 0; i < values.length; i++) if (values[i] == p.getInt(key, def)) at = i;
+    final int next = values[(at + 1) % values.length];
+    row(c, name, new View.OnClickListener() { public void onClick(View v) { p.edit().putInt(key, next).apply(); draw(); } }).addView(Ui.text(this, names[at] + "  ›", 15));
   }
 }

@@ -40,13 +40,14 @@ public class Pager extends ViewGroup {
 
   /** Cell grid shared by icons and widgets so they line up. Tag = {col,row,spanX,spanY}. */
   static class Grid extends ViewGroup {
-    final int cols, rows;
+    final int cols, rows; int icon, label;
     Grid(Context c, int cols, int rows) { super(c); this.cols = cols; this.rows = rows; }
     void add(View v, int col, int row, int sx, int sy) { v.setTag(new int[]{col, row, sx, sy}); addView(v); }
     protected void onLayout(boolean b, int l, int t, int r, int bt) {
       int w = (r - l) / cols, h = (bt - t) / rows;
       for (int i = 0; i < getChildCount(); i++) {
         View v = getChildAt(i); int[] p = (int[]) v.getTag();
+        if (p[2] > 1) { int x = Math.max(0, (w - icon) / 2), y = Math.max(0, (h - icon - label) / 2); v.setPadding(x, y, x, y + label); }
         v.measure(MeasureSpec.makeMeasureSpec(w * p[2], MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h * p[3], MeasureSpec.EXACTLY));
         v.layout(p[0] * w, p[1] * h, (p[0] + p[2]) * w, (p[1] + p[3]) * h);
       }
